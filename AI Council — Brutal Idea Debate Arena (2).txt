@@ -1,0 +1,2225 @@
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import {
+  TrendingUp,
+  UserCheck,
+  Cpu,
+  Megaphone,
+  ShieldAlert,
+  Sparkles,
+  Mic,
+  MicOff,
+  Volume2,
+  VolumeX,
+  PhoneOff,
+  PhoneCall,
+  Play,
+  Pause,
+  SkipForward,
+  Flame,
+  Gavel,
+  Zap,
+  Radio,
+  Send,
+  RotateCcw,
+  MessageSquare,
+  FileText,
+  Loader2,
+  CheckCircle2,
+  XCircle,
+  AlertTriangle,
+  Square
+} from 'lucide-react';
+
+// Leave API key empty — runtime environment provides it automatically
+const API_KEY = '';
+const TEXT_MODEL = 'gemini-3-flash-preview';
+const TTS_MODEL = 'gemini-2.5-flash-preview-tts';
+
+// 6 Distinct AI Council Members with unique personalities, icons, colors & TTS voices
+const COUNCIL_MEMBERS = [
+  {
+    id: 'vikram',
+    name: 'Vikram',
+    role: 'Ruthless VC',
+    tagline: 'Unit economics, moat & margins only',
+    voiceName: 'Orus',
+    voiceStyle:
+      'Speak briskly, firmly, and rapidly at a snappy live call pace with zero pauses like a sharp VC',
+    fallbackPitch: 0.85,
+    fallbackRate: 1.18,
+    icon: TrendingUp,
+    accentText: 'text-emerald-400',
+    accentBg: 'bg-emerald-500/15',
+    accentBorder: 'border-emerald-500/40',
+    ringColor: 'ring-emerald-400',
+    barColor: 'bg-emerald-400',
+    personaPrompt:
+      'Ruthless Indian VC. Obsessed with unit economics, CAC vs LTV, margins, retention, and unfair moat. Calls out cash-burning ideas immediately with real math.'
+  },
+  {
+    id: 'maya',
+    name: 'Maya',
+    role: 'Skeptical Customer',
+    tagline: 'Why would I actually pay for this?',
+    voiceName: 'Kore',
+    voiceStyle:
+      'Speak briskly, sharply, and rapidly like a practical, impatient buyer on a phone call',
+    fallbackPitch: 1.15,
+    fallbackRate: 1.16,
+    icon: UserCheck,
+    accentText: 'text-rose-400',
+    accentBg: 'bg-rose-500/15',
+    accentBorder: 'border-rose-500/40',
+    ringColor: 'ring-rose-400',
+    barColor: 'bg-rose-400',
+    personaPrompt:
+      'Brutally honest everyday customer. Hates friction, hates subscriptions, compares everything to free alternatives on WhatsApp/YouTube/local shops. Asks why anyone will pull out their wallet.'
+  },
+  {
+    id: 'arjun',
+    name: 'Arjun',
+    role: 'Execution CTO',
+    tagline: 'Build reality, tech & ops bottlenecks',
+    voiceName: 'Charon',
+    voiceStyle:
+      'Speak briskly, clearly, and matter-of-factly at a fast conversational pace like a busy CTO',
+    fallbackPitch: 0.92,
+    fallbackRate: 1.14,
+    icon: Cpu,
+    accentText: 'text-sky-400',
+    accentBg: 'bg-sky-500/15',
+    accentBorder: 'border-sky-500/40',
+    ringColor: 'ring-sky-400',
+    barColor: 'bg-sky-400',
+    personaPrompt:
+      'Pragmatic CTO & operations realist. Focuses on MVP scope, technical feasibility, supply chain/ops headaches, API costs, and how to build a lean v1 in 2 weeks.'
+  },
+  {
+    id: 'priya',
+    name: 'Priya',
+    role: 'Growth Shark',
+    tagline: 'Distribution, virality & acquisition',
+    voiceName: 'Zephyr',
+    voiceStyle:
+      'Speak energetically, very fast, and punchily like a high-energy growth marketer',
+    fallbackPitch: 1.22,
+    fallbackRate: 1.22,
+    icon: Megaphone,
+    accentText: 'text-amber-400',
+    accentBg: 'bg-amber-500/15',
+    accentBorder: 'border-amber-500/40',
+    ringColor: 'ring-amber-400',
+    barColor: 'bg-amber-400',
+    personaPrompt:
+      'Street-smart growth & distribution expert. Knows that great products die without distribution. Gives exact customer acquisition channels, hooks, pricing psychology, and first 100 users tactics.'
+  },
+  {
+    id: 'kabir',
+    name: 'Kabir',
+    role: "Devil's Advocate",
+    tagline: 'Finds fatal flaws, legal & copycat traps',
+    voiceName: 'Fenrir',
+    voiceStyle:
+      'Speak intensely, rapidly, and challengingly at a quick debate pace like a sharp contrarian',
+    fallbackPitch: 0.8,
+    fallbackRate: 1.2,
+    icon: ShieldAlert,
+    accentText: 'text-orange-400',
+    accentBg: 'bg-orange-500/15',
+    accentBorder: 'border-orange-500/40',
+    ringColor: 'ring-orange-400',
+    barColor: 'bg-orange-400',
+    personaPrompt:
+      'Fearless contrarian & risk hunter. Spots regulatory/legal traps, platform dependency, copycat threats, and hidden failure modes everyone else ignores.'
+  },
+  {
+    id: 'zara',
+    name: 'Zara',
+    role: 'Visionary Strategist',
+    tagline: 'Smart pivots, positioning & big upside',
+    voiceName: 'Sulafat',
+    voiceStyle:
+      'Speak briskly, confidently, and crisply at an upbeat conversational pace like a sharp founder mentor',
+    fallbackPitch: 1.08,
+    fallbackRate: 1.15,
+    icon: Sparkles,
+    accentText: 'text-violet-400',
+    accentBg: 'bg-violet-500/15',
+    accentBorder: 'border-violet-500/40',
+    ringColor: 'ring-violet-400',
+    barColor: 'bg-violet-400',
+    personaPrompt:
+      'Strategic visionary. Never sugarcoats weak ideas, but spots the hidden 10x wedge, smart B2B/niche pivot, or positioning angle that can actually make the idea win.'
+  }
+];
+
+const SAMPLE_IDEAS = [
+  '10-minute home tiffin & high-protein meal subscription for gym-goers in Tier-1 Indian cities at Rs 149/meal.',
+  'AI WhatsApp bot for local kirana stores that manages udhaar ledger, sends auto-reminders, and takes voice orders.',
+  'Peer-to-peer camera, drone & creator gear rental app with Aadhaar KYC and damage deposit.'
+];
+
+const getMemberById = (id) =>
+  COUNCIL_MEMBERS.find((m) => m.id === id) || COUNCIL_MEMBERS[0];
+
+// Exponential backoff fetch wrapper (retries silently on 429 / 5xx)
+const fetchWithBackoff = async (url, options, maxRetries = 4) => {
+  let delay = 800;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      const response = await fetch(url, options);
+      if (response.ok) {
+        return response;
+      }
+      if (
+        (response.status === 429 || response.status >= 500) &&
+        attempt < maxRetries
+      ) {
+        await new Promise((res) => setTimeout(res, delay));
+        delay *= 2;
+        continue;
+      }
+      const errText = await response.text().catch(() => '');
+      throw new Error(
+        `API Error ${response.status}: ${errText.slice(0, 160) || response.statusText}`
+      );
+    } catch (err) {
+      if (attempt < maxRetries) {
+        await new Promise((res) => setTimeout(res, delay));
+        delay *= 2;
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw new Error('Request failed after retries.');
+};
+
+// Convert Blob to base64 string (without data URL prefix)
+const blobToBase64 = (blob) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const commaIdx = result.indexOf(',');
+      resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result);
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+
+// Decode base64 string to Uint8Array
+const base64ToUint8Array = (base64) => {
+  const binary = atob(base64);
+  const len = binary.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+};
+
+// Trim leading & trailing silence from PCM16 audio so speakers jump in instantly with zero dead air
+const trimPcmSilence = (pcm16, sampleRate, threshold = 350) => {
+  const len = pcm16.length;
+  if (len === 0) return pcm16;
+  let start = 0;
+  let end = len - 1;
+  while (start < len && Math.abs(pcm16[start]) < threshold) {
+    start++;
+  }
+  while (end > start && Math.abs(pcm16[end]) < threshold) {
+    end--;
+  }
+  const pad = Math.floor(sampleRate * 0.035);
+  const safeStart = Math.max(0, start - pad);
+  const safeEnd = Math.min(len, end + pad);
+  if (safeEnd <= safeStart) return pcm16;
+  return pcm16.subarray(safeStart, safeEnd);
+};
+
+// Gemini TTS API call returning trimmed PCM16 Int16Array + sampleRate
+const fetchTtsAudio = async (text, voiceName, voiceStyle) => {
+  const cleanText = (text || '').replace(/\s+/g, ' ').trim();
+  if (!cleanText) {
+    throw new Error('Empty TTS text');
+  }
+  const promptText = `${voiceStyle}: ${cleanText}`;
+  const payload = {
+    contents: [{ parts: [{ text: promptText }] }],
+    generationConfig: {
+      responseModalities: ['AUDIO'],
+      speechConfig: {
+        voiceConfig: {
+          prebuiltVoiceConfig: { voiceName }
+        }
+      }
+    },
+    model: TTS_MODEL
+  };
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${TTS_MODEL}:generateContent?key=${API_KEY}`;
+  const response = await fetchWithBackoff(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+
+  const result = await response.json();
+  const part = result?.candidates?.[0]?.content?.parts?.[0];
+  const audioData = part?.inlineData?.data;
+  const mimeType = part?.inlineData?.mimeType || 'audio/L16;rate=24000';
+
+  if (!audioData) {
+    throw new Error('No audio returned from TTS');
+  }
+
+  const rateMatch = mimeType.match(/rate=(\d+)/);
+  const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+  let bytes = base64ToUint8Array(audioData);
+  if (bytes.byteLength % 2 !== 0) {
+    bytes = bytes.slice(0, bytes.byteLength - 1);
+  }
+  const rawPcm16 = new Int16Array(
+    bytes.buffer,
+    bytes.byteOffset,
+    bytes.byteLength / 2
+  );
+  const pcm16 = trimPcmSilence(rawPcm16, sampleRate);
+
+  return { pcm16, sampleRate };
+};
+
+// JSON Schema for Debate Rounds (6 spoken turns + optional user audio transcript)
+const DEBATE_ROUND_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    userTranscript: { type: 'STRING' },
+    turns: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          memberId: {
+            type: 'STRING',
+            enum: ['vikram', 'maya', 'arjun', 'priya', 'kabir', 'zara']
+          },
+          stance: {
+            type: 'STRING',
+            enum: ['BULLISH', 'SKEPTICAL', 'CRITICAL', 'PIVOT']
+          },
+          headline: { type: 'STRING' },
+          replyingTo: { type: 'STRING' },
+          argument: { type: 'STRING' }
+        },
+        required: ['memberId', 'stance', 'headline', 'argument']
+      }
+    }
+  },
+  required: ['turns']
+};
+
+// JSON Schema for Final Verdict & Voting
+const VERDICT_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    overallDecision: {
+      type: 'STRING',
+      enum: ['BUILD', 'PIVOT', 'KILL']
+    },
+    confidenceScore: { type: 'NUMBER' },
+    verdictSummary: { type: 'STRING' },
+    votes: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          memberId: {
+            type: 'STRING',
+            enum: ['vikram', 'maya', 'arjun', 'priya', 'kabir', 'zara']
+          },
+          vote: {
+            type: 'STRING',
+            enum: ['BUILD', 'PIVOT', 'KILL']
+          },
+          reason: { type: 'STRING' }
+        },
+        required: ['memberId', 'vote', 'reason']
+      }
+    },
+    fatalFlaws: {
+      type: 'ARRAY',
+      items: { type: 'STRING' }
+    },
+    winningAngles: {
+      type: 'ARRAY',
+      items: { type: 'STRING' }
+    },
+    sevenDayPlan: {
+      type: 'ARRAY',
+      items: { type: 'STRING' }
+    }
+  },
+  required: [
+    'overallDecision',
+    'confidenceScore',
+    'verdictSummary',
+    'votes',
+    'fatalFlaws',
+    'winningAngles',
+    'sevenDayPlan'
+  ]
+};
+
+// Call Gemini 3 Flash for structured debate or verdict (supports optional user voice audio)
+const callGeminiStructured = async ({
+  systemPrompt,
+  userPrompt,
+  schema,
+  audioData = null
+}) => {
+  const parts = [{ text: userPrompt }];
+  if (audioData && audioData.base64) {
+    parts.push({
+      inlineData: {
+        mimeType: audioData.mimeType || 'audio/webm',
+        data: audioData.base64
+      }
+    });
+  }
+
+  const payload = {
+    contents: [{ role: 'user', parts }],
+    systemInstruction: { parts: [{ text: systemPrompt }] },
+    generationConfig: {
+      responseMimeType: 'application/json',
+      responseSchema: schema,
+      temperature: 0.85
+    }
+  };
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${TEXT_MODEL}:generateContent?key=${API_KEY}`;
+  const response = await fetchWithBackoff(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+
+  const result = await response.json();
+  const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!rawText) {
+    throw new Error('Council could not respond. Please try again.');
+  }
+  return JSON.parse(rawText);
+};
+
+// Format stance badge styling
+const getStanceBadge = (stance) => {
+  switch (stance) {
+    case 'BULLISH':
+      return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+    case 'PIVOT':
+      return 'bg-violet-500/15 text-violet-300 border-violet-500/30';
+    case 'SKEPTICAL':
+      return 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+    case 'CRITICAL':
+    default:
+      return 'bg-rose-500/15 text-rose-300 border-rose-500/30';
+  }
+};
+
+// Animated audio waveform bars for active speaker
+const LiveWaveform = ({ barColor = 'bg-emerald-400', active = false }) => (
+  <div className="flex items-end gap-0.5 h-5">
+    {[0.45, 0.9, 0.6, 1.0, 0.55].map((scale, i) => (
+      <span
+        key={i}
+        className={`w-1 rounded-full transition-all duration-150 ${barColor} ${
+          active ? 'animate-pulse' : 'opacity-30'
+        }`}
+        style={{
+          height: active ? `${Math.round(scale * 100)}%` : '22%',
+          animationDelay: `${i * 90}ms`,
+          animationDuration: '450ms'
+        }}
+      />
+    ))}
+  </div>
+);
+
+export default function App() {
+  // Core Setup & Idea State
+  const [ideaInput, setIdeaInput] = useState('');
+  const [activeIdea, setActiveIdea] = useState('');
+  const [languageMode, setLanguageMode] = useState('hinglish'); // 'hinglish' | 'english'
+  const [intensityMode, setIntensityMode] = useState('brutal'); // 'brutal' | 'realistic'
+
+  // Live Call & Debate State
+  const [inCall, setInCall] = useState(false);
+  const [callQueue, setCallQueue] = useState([]);
+  const [currentTurnIdx, setCurrentTurnIdx] = useState(-1);
+  const [callState, setCallState] = useState('idle'); // 'idle' | 'buffering' | 'speaking' | 'paused' | 'done'
+  const [roundNumber, setRoundNumber] = useState(0);
+  const [memberStances, setMemberStances] = useState({});
+  const [userNotes, setUserNotes] = useState([]);
+  const [verdict, setVerdict] = useState(null);
+
+  // UI & Controls State
+  const [isLoading, setIsLoading] = useState(false);
+  const [loadingLabel, setLoadingLabel] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+  const [isMuted, setIsMuted] = useState(false);
+  const [showCaptions, setShowCaptions] = useState(true);
+  const [showTranscript, setShowTranscript] = useState(false);
+  const [textReply, setTextReply] = useState('');
+
+  // Manual Recording State (Pitch or Tap-to-Speak)
+  const [isRecordingUser, setIsRecordingUser] = useState(false);
+  const [recordingTarget, setRecordingTarget] = useState(null); // 'pitch' | 'reply'
+
+  // Hands-Free Live Mic (Real-Time Barge-In) & Speed / Auto-Debate Controls
+  const [liveMicEnabled, setLiveMicEnabled] = useState(false);
+  const [isAutoListening, setIsAutoListening] = useState(false);
+  const [micLevel, setMicLevel] = useState(0);
+  const [autoDebate, setAutoDebate] = useState(true);
+  const [autoNextCountdown, setAutoNextCountdown] = useState(null);
+  const [voiceSpeed, setVoiceSpeed] = useState(1.15); // 1.0 | 1.15 | 1.3
+  const [turboVoice, setTurboVoice] = useState(false); // 0ms instant local voices
+
+  // Refs for Web Audio playback, TTS prefetch cache, and MediaRecorders
+  const audioCtxRef = useRef(null);
+  const gainNodeRef = useRef(null);
+  const activeSourceRef = useRef(null);
+  const audioCacheRef = useRef(new Map());
+  const isMutedRef = useRef(false);
+  const voiceSpeedRef = useRef(1.15);
+  const turboVoiceRef = useRef(false);
+  const playbackRunIdRef = useRef(0);
+
+  // Manual recorder refs
+  const manualRecorderRef = useRef(null);
+  const manualStreamRef = useRef(null);
+  const manualChunksRef = useRef([]);
+
+  // Hands-free VAD (Voice Activity Detection) refs
+  const liveMicStreamRef = useRef(null);
+  const vadCtxRef = useRef(null);
+  const vadRafRef = useRef(null);
+  const autoRecorderRef = useRef(null);
+  const autoChunksRef = useRef([]);
+  const isAutoRecordingRef = useRef(false);
+  const voiceHoldFramesRef = useRef(0);
+  const lastVoiceTimeRef = useRef(0);
+  const speechStartTimeRef = useRef(0);
+
+  // Latest callback refs to avoid stale closures in VAD & Auto-Debate
+  const isLoadingRef = useRef(false);
+  const isRecordingUserRef = useRef(false);
+  const handleVoiceReplyRef = useRef(null);
+  const handleCrossfireRef = useRef(null);
+
+  useEffect(() => {
+    isLoadingRef.current = isLoading;
+  }, [isLoading]);
+
+  useEffect(() => {
+    isRecordingUserRef.current = isRecordingUser;
+  }, [isRecordingUser]);
+
+  // Initialize/resume Web AudioContext (must be triggered on user gesture)
+  const ensureAudioContext = useCallback(() => {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      if (!audioCtxRef.current) {
+        const ctx = new AudioCtx();
+        const gain = ctx.createGain();
+        gain.gain.value = isMutedRef.current ? 0 : 1;
+        gain.connect(ctx.destination);
+        audioCtxRef.current = ctx;
+        gainNodeRef.current = gain;
+      }
+      if (audioCtxRef.current.state === 'suspended') {
+        audioCtxRef.current.resume().catch(() => {});
+      }
+      return audioCtxRef.current;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  // Immediately stop any active AI audio playback
+  const stopCurrentAudio = useCallback(() => {
+    playbackRunIdRef.current += 1;
+    if (activeSourceRef.current) {
+      try {
+        activeSourceRef.current.onended = null;
+        activeSourceRef.current.stop();
+        activeSourceRef.current.disconnect();
+      } catch {
+        // already stopped
+      }
+      activeSourceRef.current = null;
+    }
+    if (typeof window !== 'undefined' && window.speechSynthesis) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // ignore
+      }
+    }
+  }, []);
+
+  // Cleanup all audio & mic resources on unmount
+  useEffect(() => {
+    return () => {
+      stopCurrentAudio();
+      if (vadRafRef.current) cancelAnimationFrame(vadRafRef.current);
+      if (liveMicStreamRef.current) {
+        liveMicStreamRef.current.getTracks().forEach((t) => t.stop());
+      }
+      if (manualStreamRef.current) {
+        manualStreamRef.current.getTracks().forEach((t) => t.stop());
+      }
+      if (vadCtxRef.current) {
+        vadCtxRef.current.close().catch(() => {});
+      }
+      if (audioCtxRef.current) {
+        audioCtxRef.current.close().catch(() => {});
+      }
+    };
+  }, [stopCurrentAudio]);
+
+  // Prefetch & cache TTS audio for a given debate turn
+  const getOrFetchTurnAudio = useCallback((turn) => {
+    if (!turn || !turn.uid) return Promise.reject(new Error('Invalid turn'));
+    if (audioCacheRef.current.has(turn.uid)) {
+      return audioCacheRef.current.get(turn.uid);
+    }
+    const member = getMemberById(turn.memberId);
+    const spokenText = turn.argument || turn.headline || '';
+    const promise = fetchTtsAudio(
+      spokenText,
+      member.voiceName,
+      member.voiceStyle
+    ).catch((err) => {
+      audioCacheRef.current.delete(turn.uid);
+      throw err;
+    });
+    audioCacheRef.current.set(turn.uid, promise);
+    return promise;
+  }, []);
+
+  // Toggle speaker mute
+  const handleToggleMute = () => {
+    const nextMuted = !isMuted;
+    setIsMuted(nextMuted);
+    isMutedRef.current = nextMuted;
+    if (gainNodeRef.current) {
+      gainNodeRef.current.gain.value = nextMuted ? 0 : 1;
+    }
+    if (nextMuted && typeof window !== 'undefined' && window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+    }
+  };
+
+  // Cycle voice speaking speed (1.0x -> 1.15x -> 1.3x) even mid-sentence
+  const handleCycleSpeed = () => {
+    const speeds = [1.0, 1.15, 1.3];
+    const next = speeds[(speeds.indexOf(voiceSpeed) + 1) % speeds.length];
+    setVoiceSpeed(next);
+    voiceSpeedRef.current = next;
+    if (activeSourceRef.current) {
+      try {
+        activeSourceRef.current.playbackRate.value = next;
+      } catch {
+        // ignore
+      }
+    }
+  };
+
+  // Toggle Instant Turbo Voice mode (0ms wait using local browser voices)
+  const handleToggleTurboVoice = () => {
+    const next = !turboVoice;
+    setTurboVoice(next);
+    turboVoiceRef.current = next;
+  };
+
+  // Stop Hands-Free Live Mic
+  const stopLiveMic = useCallback(() => {
+    if (vadRafRef.current) {
+      cancelAnimationFrame(vadRafRef.current);
+      vadRafRef.current = null;
+    }
+    if (autoRecorderRef.current) {
+      try {
+        autoRecorderRef.current.ondataavailable = null;
+        autoRecorderRef.current.onstop = null;
+        if (autoRecorderRef.current.state !== 'inactive') {
+          autoRecorderRef.current.stop();
+        }
+      } catch {
+        // ignore
+      }
+      autoRecorderRef.current = null;
+    }
+    if (liveMicStreamRef.current) {
+      liveMicStreamRef.current.getTracks().forEach((t) => t.stop());
+      liveMicStreamRef.current = null;
+    }
+    if (vadCtxRef.current) {
+      vadCtxRef.current.close().catch(() => {});
+      vadCtxRef.current = null;
+    }
+    isAutoRecordingRef.current = false;
+    voiceHoldFramesRef.current = 0;
+    setIsAutoListening(false);
+    setMicLevel(0);
+    setLiveMicEnabled(false);
+  }, []);
+
+  // Start Hands-Free Live Mic (Barge-In: user speaks -> all AIs go quiet immediately)
+  const startLiveMic = async () => {
+    ensureAudioContext();
+    setErrorMsg('');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true
+        }
+      });
+      liveMicStreamRef.current = stream;
+
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const vadCtx = new AudioCtx();
+      vadCtxRef.current = vadCtx;
+      const source = vadCtx.createMediaStreamSource(stream);
+      const analyser = vadCtx.createAnalyser();
+      analyser.fftSize = 512;
+      source.connect(analyser);
+
+      const dataArray = new Uint8Array(analyser.fftSize);
+      setLiveMicEnabled(true);
+
+      const startAutoCapture = () => {
+        if (isAutoRecordingRef.current) return;
+        // Barge-In: Immediately silence all AI speakers!
+        stopCurrentAudio();
+        setCallState('paused');
+        setAutoNextCountdown(null);
+
+        isAutoRecordingRef.current = true;
+        setIsAutoListening(true);
+        speechStartTimeRef.current = Date.now();
+        lastVoiceTimeRef.current = Date.now();
+        autoChunksRef.current = [];
+
+        let mimeType = 'audio/webm';
+        if (typeof MediaRecorder !== 'undefined') {
+          if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
+            mimeType = 'audio/webm;codecs=opus';
+          } else if (MediaRecorder.isTypeSupported('audio/mp4')) {
+            mimeType = 'audio/mp4';
+          }
+        }
+
+        const recorder = new MediaRecorder(stream, { mimeType });
+        autoRecorderRef.current = recorder;
+
+        recorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) {
+            autoChunksRef.current.push(e.data);
+          }
+        };
+
+        recorder.onstop = async () => {
+          isAutoRecordingRef.current = false;
+          setIsAutoListening(false);
+          const blob = new Blob(autoChunksRef.current, { type: mimeType });
+          autoChunksRef.current = [];
+          if (blob.size < 1800) {
+            return;
+          }
+          try {
+            const base64 = await blobToBase64(blob);
+            if (handleVoiceReplyRef.current) {
+              handleVoiceReplyRef.current({
+                base64,
+                mimeType: mimeType.split(';')[0]
+              });
+            }
+          } catch {
+            setErrorMsg('Voice capture failed. Please speak again.');
+          }
+        };
+
+        recorder.start();
+      };
+
+      const monitorLoop = () => {
+        if (!liveMicStreamRef.current) return;
+        analyser.getByteTimeDomainData(dataArray);
+        let sumSq = 0;
+        for (let i = 0; i < dataArray.length; i++) {
+          const v = (dataArray[i] - 128) / 128;
+          sumSq += v * v;
+        }
+        const rms = Math.sqrt(sumSq / dataArray.length);
+        setMicLevel(Math.min(100, Math.round(rms * 380)));
+
+        const now = Date.now();
+        const busy = isLoadingRef.current || isRecordingUserRef.current;
+
+        if (!busy) {
+          if (!isAutoRecordingRef.current) {
+            if (rms > 0.055) {
+              voiceHoldFramesRef.current += 1;
+              if (voiceHoldFramesRef.current >= 6) {
+                voiceHoldFramesRef.current = 0;
+                startAutoCapture();
+              }
+            } else {
+              voiceHoldFramesRef.current = Math.max(
+                0,
+                voiceHoldFramesRef.current - 1
+              );
+            }
+          } else {
+            if (rms > 0.032) {
+              lastVoiceTimeRef.current = now;
+            }
+            const silenceDuration = now - lastVoiceTimeRef.current;
+            const totalDuration = now - speechStartTimeRef.current;
+            if (
+              (silenceDuration > 950 && totalDuration > 500) ||
+              totalDuration > 20000
+            ) {
+              if (
+                autoRecorderRef.current &&
+                autoRecorderRef.current.state !== 'inactive'
+              ) {
+                autoRecorderRef.current.stop();
+              }
+            }
+          }
+        }
+
+        vadRafRef.current = requestAnimationFrame(monitorLoop);
+      };
+
+      vadRafRef.current = requestAnimationFrame(monitorLoop);
+    } catch {
+      setErrorMsg(
+        'Microphone permission denied. Please allow mic access for Hands-Free Live Call.'
+      );
+      setLiveMicEnabled(false);
+    }
+  };
+
+  const handleToggleLiveMic = () => {
+    if (liveMicEnabled) {
+      stopLiveMic();
+    } else {
+      startLiveMic();
+    }
+  };
+
+  // Core Group Voice Call Playback Loop (Parallel Prefetch + Silence Trimmed + Fast Speed)
+  useEffect(() => {
+    if (currentTurnIdx < 0 || currentTurnIdx >= callQueue.length) {
+      if (callQueue.length > 0 && currentTurnIdx >= callQueue.length) {
+        setCallState('done');
+      }
+      return;
+    }
+
+    const turn = callQueue[currentTurnIdx];
+    const nextTurn1 = callQueue[currentTurnIdx + 1];
+    const nextTurn2 = callQueue[currentTurnIdx + 2];
+    const nextTurn3 = callQueue[currentTurnIdx + 3];
+
+    if (turn.stance) {
+      setMemberStances((prev) => ({ ...prev, [turn.memberId]: turn.stance }));
+    }
+
+    // Prefetch next 3 speakers in parallel so there is zero buffering gap
+    if (!turboVoiceRef.current) {
+      if (nextTurn1) getOrFetchTurnAudio(nextTurn1).catch(() => {});
+      if (nextTurn2) getOrFetchTurnAudio(nextTurn2).catch(() => {});
+      if (nextTurn3) getOrFetchTurnAudio(nextTurn3).catch(() => {});
+    }
+
+    let cancelled = false;
+    const runId = ++playbackRunIdRef.current;
+
+    const speakWithBrowserFallback = () => {
+      const member = getMemberById(turn.memberId);
+      if (
+        typeof window !== 'undefined' &&
+        window.speechSynthesis &&
+        !isMutedRef.current
+      ) {
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(
+            turn.argument || turn.headline
+          );
+          utter.lang = languageMode === 'hinglish' ? 'en-IN' : 'en-US';
+          utter.pitch = member.fallbackPitch || 1.0;
+          utter.rate = Math.min(
+            1.6,
+            (member.fallbackRate || 1.15) * (voiceSpeedRef.current / 1.15)
+          );
+          utter.onend = () => {
+            if (!cancelled && runId === playbackRunIdRef.current) {
+              setCurrentTurnIdx((idx) => idx + 1);
+            }
+          };
+          utter.onerror = () => {
+            if (!cancelled && runId === playbackRunIdRef.current) {
+              setCurrentTurnIdx((idx) => idx + 1);
+            }
+          };
+          setCallState('speaking');
+          window.speechSynthesis.speak(utter);
+          return true;
+        } catch {
+          return false;
+        }
+      }
+      return false;
+    };
+
+    const playTurn = async () => {
+      if (turboVoiceRef.current) {
+        if (speakWithBrowserFallback()) return;
+      }
+
+      setCallState('buffering');
+      try {
+        const { pcm16, sampleRate } = await getOrFetchTurnAudio(turn);
+        if (cancelled || runId !== playbackRunIdRef.current) return;
+
+        const ctx = ensureAudioContext();
+        if (!ctx || !gainNodeRef.current) {
+          throw new Error('AudioContext unavailable');
+        }
+        if (ctx.state === 'suspended') {
+          await ctx.resume();
+        }
+
+        const audioBuffer = ctx.createBuffer(1, pcm16.length, sampleRate);
+        const channelData = audioBuffer.getChannelData(0);
+        for (let i = 0; i < pcm16.length; i++) {
+          channelData[i] = pcm16[i] / 32768.0;
+        }
+
+        const source = ctx.createBufferSource();
+        source.buffer = audioBuffer;
+        source.playbackRate.value = voiceSpeedRef.current;
+        source.connect(gainNodeRef.current);
+        activeSourceRef.current = source;
+
+        source.onended = () => {
+          if (cancelled || runId !== playbackRunIdRef.current) return;
+          activeSourceRef.current = null;
+          setCurrentTurnIdx((idx) => idx + 1);
+        };
+
+        source.start(0);
+        if (!cancelled && runId === playbackRunIdRef.current) {
+          setCallState('speaking');
+        }
+      } catch {
+        if (cancelled || runId !== playbackRunIdRef.current) return;
+        if (speakWithBrowserFallback()) return;
+        setCallState('speaking');
+        setTimeout(() => {
+          if (!cancelled && runId === playbackRunIdRef.current) {
+            setCurrentTurnIdx((idx) => idx + 1);
+          }
+        }, 2800);
+      }
+    };
+
+    playTurn();
+
+    return () => {
+      cancelled = true;
+      stopCurrentAudio();
+    };
+  }, [
+    currentTurnIdx,
+    callQueue,
+    languageMode,
+    ensureAudioContext,
+    getOrFetchTurnAudio,
+    stopCurrentAudio
+  ]);
+
+  // Continuous Live Auto-Debate Flow: moves into Crossfire after 2s unless user interrupts
+  useEffect(() => {
+    if (
+      callState === 'done' &&
+      autoDebate &&
+      !verdict &&
+      !isLoading &&
+      !isRecordingUser &&
+      !isAutoListening &&
+      roundNumber > 0 &&
+      roundNumber < 4
+    ) {
+      setAutoNextCountdown(2);
+      let secs = 2;
+      const interval = setInterval(() => {
+        secs -= 1;
+        if (secs <= 0) {
+          clearInterval(interval);
+          setAutoNextCountdown(null);
+          if (handleCrossfireRef.current) {
+            handleCrossfireRef.current();
+          }
+        } else {
+          setAutoNextCountdown(secs);
+        }
+      }, 1000);
+      return () => {
+        clearInterval(interval);
+        setAutoNextCountdown(null);
+      };
+    } else {
+      setAutoNextCountdown(null);
+    }
+  }, [
+    callState,
+    autoDebate,
+    verdict,
+    isLoading,
+    isRecordingUser,
+    isAutoListening,
+    roundNumber
+  ]);
+
+  // Serialize conversation history for Gemini context
+  const serializeHistory = () => {
+    const lines = [];
+    callQueue.forEach((t) => {
+      const m = getMemberById(t.memberId);
+      lines.push(
+        `[Round ${t.round}] ${m.name} (${m.role}, ${t.stance}): ${t.argument}`
+      );
+    });
+    if (userNotes.length > 0) {
+      lines.push('--- FOUNDER LIVE INTERJECTIONS ---');
+      userNotes.forEach((n, idx) => {
+        lines.push(`Founder #${idx + 1}: ${n}`);
+      });
+    }
+    return lines.slice(-24).join('\n');
+  };
+
+  // Enqueue new spoken turns & immediately prefetch ALL turns in parallel
+  const enqueueVoiceTurns = (turns) => {
+    if (!turns || turns.length === 0) return;
+    if (!turboVoiceRef.current) {
+      turns.forEach((turn, idx) => {
+        if (idx < 3) {
+          getOrFetchTurnAudio(turn).catch(() => {});
+        } else {
+          setTimeout(() => {
+            getOrFetchTurnAudio(turn).catch(() => {});
+          }, (idx - 2) * 120);
+        }
+      });
+    }
+    setCallQueue((prev) => {
+      const startIndex = prev.length;
+      const merged = [...prev, ...turns];
+      setCurrentTurnIdx(startIndex);
+      return merged;
+    });
+  };
+
+  // Build System Instruction for the 6-AI Council
+  const buildSystemPrompt = () => {
+    const langRule =
+      languageMode === 'hinglish'
+        ? 'Speak in natural, conversational Indian Hinglish (mix of everyday Hindi written in Roman/English script + crisp English business terms, e.g. "Bhai, tera CAC ₹400 hai aur margin ₹50 — math hi nahi banta!"). Sound like real sharp Indians talking on a live group voice call.'
+        : 'Speak in sharp, punchy, natural spoken English like real founders and investors on a live group voice call.';
+
+    const toneRule =
+      intensityMode === 'brutal'
+        ? 'ZERO SUGARCOATING. Be brutally honest, call out delusions directly, interrupt weak logic, and never give polite filler.'
+        : 'Be direct, realistic, and honest with zero flattery, focusing on practical pros, cons, and real math.';
+
+    const personas = COUNCIL_MEMBERS.map(
+      (m) => `- ${m.id} (${m.name}, ${m.role}): ${m.personaPrompt}`
+    ).join('\n');
+
+    return `You are simulating a live, high-energy 6-person Group Voice Call debate among 6 distinct AI experts:
+${personas}
+
+STRICT RULES:
+1. ${langRule}
+2. ${toneRule}
+3. LIVE GROUP DEBATE: Members MUST jump in, counter each other by name, challenge assumptions, and give VALID, CONCRETE, PRACTICAL ANSWERS (real numbers, channels, steps) whenever the founder asks a question.
+4. ULTRA-FAST SPOKEN PACE: Keep every "argument" to ONE punchy, rapid-fire spoken sentence (12-20 words MAX!) so TTS audio loads super fast and speakers sound snappy and alive! Keep "headline" to a short 3-5 word topic tag (headline is displayed on screen, NOT spoken).
+5. Always return strictly valid JSON matching the requested schema.`;
+  };
+
+  // Start Round 1 (either from typed idea or recorded user voice pitch)
+  const handleStartDebate = async (audioData = null) => {
+    const trimmed = ideaInput.trim();
+    if (!audioData && !trimmed) {
+      setErrorMsg('Pehle apna idea type karo ya bolkar pitch karo bhai!');
+      return;
+    }
+
+    ensureAudioContext();
+    stopCurrentAudio();
+    setErrorMsg('');
+    setVerdict(null);
+    setCallQueue([]);
+    setCurrentTurnIdx(-1);
+    setMemberStances({});
+    setUserNotes([]);
+    setRoundNumber(0);
+    setInCall(true);
+    setIsLoading(true);
+    setLoadingLabel(
+      audioData
+        ? 'Listening to your pitch & connecting 6 AI experts...'
+        : 'Connecting 6 AI experts to the live call...'
+    );
+
+    try {
+      const prompt = audioData
+        ? `TASK: LISTEN TO THE ATTACHED AUDIO. The founder just pitched their business/project idea live on the group call.
+1. Write a clear, accurate summary/transcript of their pitched idea in "userTranscript".
+2. Kick off Round 1 of the live group voice call! Pick the most relevant expert to speak FIRST and dissect why this idea works or fails, with real numbers/logic.
+3. Have all 6 experts (vikram, maya, arjun, priya, kabir, zara) speak, reacting to the pitch AND to each other by name (fill "replyingTo"). Keep each "argument" to 12-20 words MAX.`
+        : `THE FOUNDER'S IDEA:\n"${trimmed}"\n\nROUND 1 TASK: Kick off the live group voice call! Pick the most relevant expert to speak FIRST and dissect why this idea is strong or flawed with zero sugarcoating. Have all 6 experts speak and react to each other by name (fill "replyingTo"). Keep each "argument" to 12-20 words MAX. Set userTranscript to "".`;
+
+      const data = await callGeminiStructured({
+        systemPrompt: buildSystemPrompt(),
+        userPrompt: prompt,
+        schema: DEBATE_ROUND_SCHEMA,
+        audioData
+      });
+
+      const resolvedIdea =
+        (data.userTranscript && data.userTranscript.trim()) ||
+        trimmed ||
+        'Voice-pitched business idea';
+      setActiveIdea(resolvedIdea);
+      setRoundNumber(1);
+
+      const newTurns = (data.turns || []).map((t, i) => ({
+        ...t,
+        round: 1,
+        uid: `r1-${Date.now()}-${i}-${t.memberId}`
+      }));
+
+      enqueueVoiceTurns(newTurns);
+    } catch (err) {
+      setErrorMsg(err.message || 'Could not start the debate. Please retry.');
+      setInCall(false);
+    } finally {
+      setIsLoading(false);
+      setLoadingLabel('');
+    }
+  };
+
+  // Trigger AI vs AI Crossfire Round
+  const handleCrossfire = useCallback(async () => {
+    if (isLoading || !activeIdea) return;
+    ensureAudioContext();
+    stopCurrentAudio();
+    setErrorMsg('');
+    setAutoNextCountdown(null);
+    setIsLoading(true);
+    setLoadingLabel('AI experts are jumping into Crossfire debate...');
+
+    const nextRound = roundNumber + 1;
+    try {
+      const historyText = serializeHistory();
+      const prompt = `THE USER'S IDEA:\n"${activeIdea}"\n\nPREVIOUS DEBATE:\n${historyText}\n\nROUND ${nextRound} TASK (LIVE CROSSFIRE DEBATE): Now the 6 AI experts debate EACH OTHER live on the call! Pick whoever had the strongest disagreement to jump in FIRST. Every member must directly counter or build on another member by name (fill "replyingTo"), bringing concrete logic, real numbers, or practical solutions. Keep every spoken "argument" rapid-fire (12-20 words MAX). Set userTranscript to "".`;
+
+      const data = await callGeminiStructured({
+        systemPrompt: buildSystemPrompt(),
+        userPrompt: prompt,
+        schema: DEBATE_ROUND_SCHEMA
+      });
+
+      setRoundNumber(nextRound);
+      const newTurns = (data.turns || []).map((t, i) => ({
+        ...t,
+        round: nextRound,
+        uid: `r${nextRound}-${Date.now()}-${i}-${t.memberId}`
+      }));
+
+      enqueueVoiceTurns(newTurns);
+    } catch (err) {
+      setErrorMsg(err.message || 'Crossfire failed. Try again.');
+    } finally {
+      setIsLoading(false);
+      setLoadingLabel('');
+    }
+  }, [isLoading, activeIdea, roundNumber, callQueue, userNotes, languageMode, intensityMode]);
+
+  useEffect(() => {
+    handleCrossfireRef.current = handleCrossfire;
+  }, [handleCrossfire]);
+
+  // User speaks via Voice (Hands-Free Barge-In or Tap-to-Speak)
+  const handleVoiceReply = useCallback(
+    async (audioData) => {
+      if (!audioData || isLoading || !activeIdea) return;
+      ensureAudioContext();
+      stopCurrentAudio();
+      setErrorMsg('');
+      setAutoNextCountdown(null);
+      setIsLoading(true);
+      setLoadingLabel('Council heard you — preparing valid answers...');
+
+      const nextRound = roundNumber + 1;
+      try {
+        const historyText = serializeHistory();
+        const prompt = `THE USER'S IDEA:\n"${activeIdea}"\n\nDEBATE SO FAR:\n${historyText}\n\nTASK: LISTEN TO THE ATTACHED AUDIO. The founder just interrupted the live group voice call and spoke directly to the council!
+1. Put a clean, accurate transcript of what the founder just said into "userTranscript".
+2. Pick the MOST RELEVANT expert to jump in FIRST and directly address what the founder said. If the founder asked a question, give a VALID, CONCRETE, PRACTICAL ANSWER (real numbers, steps, or facts) — no vague dodging!
+3. Then have the remaining 5 experts react to BOTH the founder's point AND each other's answers (fill "replyingTo"). Keep every spoken "argument" rapid-fire (12-20 words MAX).`;
+
+        const data = await callGeminiStructured({
+          systemPrompt: buildSystemPrompt(),
+          userPrompt: prompt,
+          schema: DEBATE_ROUND_SCHEMA,
+          audioData
+        });
+
+        if (data.userTranscript && data.userTranscript.trim()) {
+          setUserNotes((prev) => [...prev, data.userTranscript.trim()]);
+        }
+
+        setRoundNumber(nextRound);
+        const newTurns = (data.turns || []).map((t, i) => ({
+          ...t,
+          round: nextRound,
+          uid: `u${nextRound}-${Date.now()}-${i}-${t.memberId}`
+        }));
+
+        enqueueVoiceTurns(newTurns);
+      } catch (err) {
+        setErrorMsg(err.message || 'Could not process your voice reply.');
+      } finally {
+        setIsLoading(false);
+        setLoadingLabel('');
+      }
+    },
+    [isLoading, activeIdea, roundNumber, callQueue, userNotes, languageMode, intensityMode]
+  );
+
+  useEffect(() => {
+    handleVoiceReplyRef.current = handleVoiceReply;
+  }, [handleVoiceReply]);
+
+  // User sends a quick typed counter-argument / question
+  const handleTextReplySubmit = async (e) => {
+    e.preventDefault();
+    const reply = textReply.trim();
+    if (!reply || isLoading || !activeIdea) return;
+
+    ensureAudioContext();
+    stopCurrentAudio();
+    setTextReply('');
+    setErrorMsg('');
+    setAutoNextCountdown(null);
+    setUserNotes((prev) => [...prev, reply]);
+    setIsLoading(true);
+    setLoadingLabel('Council is answering your question...');
+
+    const nextRound = roundNumber + 1;
+    try {
+      const historyText = serializeHistory();
+      const prompt = `THE USER'S IDEA:\n"${activeIdea}"\n\nDEBATE SO FAR:\n${historyText}\n\nTASK: The founder just interrupted the live group call and said: "${reply}".
+1. Pick the MOST RELEVANT expert to jump in FIRST. If the founder asked a question, give a VALID, CONCRETE, PRACTICAL ANSWER (real numbers, steps, or facts) immediately!
+2. Then have the other 5 experts debate that answer and react to each other by name (fill "replyingTo"). Keep every spoken "argument" rapid-fire (12-20 words MAX). Set userTranscript to "".`;
+
+      const data = await callGeminiStructured({
+        systemPrompt: buildSystemPrompt(),
+        userPrompt: prompt,
+        schema: DEBATE_ROUND_SCHEMA
+      });
+
+      setRoundNumber(nextRound);
+      const newTurns = (data.turns || []).map((t, i) => ({
+        ...t,
+        round: nextRound,
+        uid: `t${nextRound}-${Date.now()}-${i}-${t.memberId}`
+      }));
+
+      enqueueVoiceTurns(newTurns);
+    } catch (err) {
+      setErrorMsg(err.message || 'Could not send reply.');
+    } finally {
+      setIsLoading(false);
+      setLoadingLabel('');
+    }
+  };
+
+  // Manual Recording Toggle (for Start Screen Pitch OR In-Call Tap-to-Speak)
+  const handleToggleManualRecord = async (target) => {
+    ensureAudioContext();
+    setErrorMsg('');
+
+    if (isRecordingUser) {
+      if (
+        manualRecorderRef.current &&
+        manualRecorderRef.current.state !== 'inactive'
+      ) {
+        manualRecorderRef.current.stop();
+      }
+      return;
+    }
+
+    // Stop AI speakers immediately so user can talk cleanly
+    stopCurrentAudio();
+    if (inCall) {
+      setCallState('paused');
+      setAutoNextCountdown(null);
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true
+        }
+      });
+      manualStreamRef.current = stream;
+      manualChunksRef.current = [];
+
+      let mimeType = 'audio/webm';
+      if (typeof MediaRecorder !== 'undefined') {
+        if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
+          mimeType = 'audio/webm;codecs=opus';
+        } else if (MediaRecorder.isTypeSupported('audio/mp4')) {
+          mimeType = 'audio/mp4';
+        }
+      }
+
+      const recorder = new MediaRecorder(stream, { mimeType });
+      manualRecorderRef.current = recorder;
+      setRecordingTarget(target);
+      setIsRecordingUser(true);
+
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) {
+          manualChunksRef.current.push(e.data);
+        }
+      };
+
+      recorder.onstop = async () => {
+        setIsRecordingUser(false);
+        setRecordingTarget(null);
+        if (manualStreamRef.current) {
+          manualStreamRef.current.getTracks().forEach((t) => t.stop());
+          manualStreamRef.current = null;
+        }
+        const blob = new Blob(manualChunksRef.current, { type: mimeType });
+        manualChunksRef.current = [];
+        if (blob.size < 1200) {
+          setErrorMsg('Audio bahut chhota tha — thoda clear bolkar try karo.');
+          return;
+        }
+        try {
+          const base64 = await blobToBase64(blob);
+          const audioPayload = { base64, mimeType: mimeType.split(';')[0] };
+          if (target === 'pitch') {
+            handleStartDebate(audioPayload);
+          } else {
+            handleVoiceReply(audioPayload);
+          }
+        } catch {
+          setErrorMsg('Voice process nahi ho paayi. Please try again.');
+        }
+      };
+
+      recorder.start();
+    } catch {
+      setErrorMsg(
+        'Microphone access nahi mila. Browser settings mein mic allow karo.'
+      );
+      setIsRecordingUser(false);
+      setRecordingTarget(null);
+    }
+  };
+
+  // Call Final Verdict & Announce in Voice
+  const handleFinalVerdict = async () => {
+    if (isLoading || !activeIdea) return;
+    ensureAudioContext();
+    stopCurrentAudio();
+    setAutoNextCountdown(null);
+    setErrorMsg('');
+    setIsLoading(true);
+    setLoadingLabel('6 AI Judges are casting final votes...');
+
+    try {
+      const historyText = serializeHistory();
+      const langNote =
+        languageMode === 'hinglish'
+          ? 'Write verdictSummary, reasons, flaws, angles, and 7-day plan in crisp, brutal Hinglish.'
+          : 'Write verdictSummary, reasons, flaws, angles, and 7-day plan in crisp, brutal English.';
+
+      const prompt = `THE FOUNDER'S IDEA:\n"${activeIdea}"\n\nFULL DEBATE:\n${historyText}\n\nTASK: Deliver the FINAL COUNCIL VERDICT!
+1. Each of the 6 judges (vikram, maya, arjun, priya, kabir, zara) must cast a real vote: BUILD, PIVOT, or KILL, with a 1-sentence zero-sugarcoating reason.
+2. Decide overallDecision (BUILD / PIVOT / KILL) and confidenceScore (1-100).
+3. Write a punchy 2-sentence spoken verdictSummary.
+4. Give 3 fatalFlaws, 3 winningAngles, and a concrete 4-step sevenDayPlan to test this idea with zero wasted money.
+${langNote}`;
+
+      const data = await callGeminiStructured({
+        systemPrompt: buildSystemPrompt(),
+        userPrompt: prompt,
+        schema: VERDICT_SCHEMA
+      });
+
+      setVerdict(data);
+
+      // Announce the final verdict aloud using Vikram's voice
+      const announceTurn = {
+        uid: `verdict-${Date.now()}`,
+        memberId: 'vikram',
+        stance: data.overallDecision === 'BUILD' ? 'BULLISH' : 'CRITICAL',
+        headline: `FINAL VERDICT: ${data.overallDecision}`,
+        argument: `Final Council Verdict is ${data.overallDecision}. ${data.verdictSummary}`
+      };
+      enqueueVoiceTurns([announceTurn]);
+    } catch (err) {
+      setErrorMsg(err.message || 'Final verdict failed. Please retry.');
+    } finally {
+      setIsLoading(false);
+      setLoadingLabel('');
+    }
+  };
+
+  // Pause / Resume Current Speaker
+  const handlePauseResume = () => {
+    if (callState === 'speaking' || callState === 'buffering') {
+      stopCurrentAudio();
+      setCallState('paused');
+    } else if (callState === 'paused' && currentTurnIdx >= 0) {
+      // Re-trigger current turn playback
+      const idx = currentTurnIdx;
+      setCurrentTurnIdx(-1);
+      setTimeout(() => setCurrentTurnIdx(idx), 20);
+    } else if (callState === 'done' && callQueue.length > 0) {
+      // Replay last round
+      const lastRound = callQueue[callQueue.length - 1].round;
+      const firstOfLast = callQueue.findIndex((t) => t.round === lastRound);
+      setCurrentTurnIdx(firstOfLast >= 0 ? firstOfLast : 0);
+    }
+  };
+
+  // Skip to Next Speaker
+  const handleSkipNext = () => {
+    if (currentTurnIdx < callQueue.length - 1) {
+      stopCurrentAudio();
+      setCurrentTurnIdx((idx) => idx + 1);
+    } else {
+      stopCurrentAudio();
+      setCurrentTurnIdx(callQueue.length);
+      setCallState('done');
+    }
+  };
+
+  // Replay any specific turn from the transcript
+  const handleReplayTurn = (idx) => {
+    ensureAudioContext();
+    stopCurrentAudio();
+    setCurrentTurnIdx(-1);
+    setTimeout(() => setCurrentTurnIdx(idx), 20);
+  };
+
+  // Leave Call & Reset
+  const handleEndCall = () => {
+    stopCurrentAudio();
+    stopLiveMic();
+    if (
+      manualRecorderRef.current &&
+      manualRecorderRef.current.state !== 'inactive'
+    ) {
+      manualRecorderRef.current.stop();
+    }
+    setInCall(false);
+    setCallQueue([]);
+    setCurrentTurnIdx(-1);
+    setCallState('idle');
+    setVerdict(null);
+    setRoundNumber(0);
+    setUserNotes([]);
+    setAutoNextCountdown(null);
+    setErrorMsg('');
+  };
+
+  const activeTurn =
+    currentTurnIdx >= 0 && currentTurnIdx < callQueue.length
+      ? callQueue[currentTurnIdx]
+      : null;
+  const activeSpeaker = activeTurn ? getMemberById(activeTurn.memberId) : null;
+
+  return (
+    <div className="min-h-screen bg-zinc-950 text-zinc-100 font-sans selection:bg-emerald-500/30 selection:text-emerald-200 flex flex-col">
+      {/* Top Navbar */}
+      <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md">
+        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/20 shrink-0">
+              <Radio className="w-5 h-5 text-zinc-950" />
+            </div>
+            <div className="truncate">
+              <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-white flex items-center gap-2">
+                NoSugarCouncil
+                <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-rose-500/15 text-rose-400 border border-rose-500/30">
+                  6-AI Live Voice Call
+                </span>
+              </h1>
+              <p className="text-[11px] text-zinc-400 truncate">
+                6 real AI voices • Zero sugarcoating • Two-way group debate
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Language Toggle */}
+            <div className="flex items-center bg-zinc-900 border border-zinc-800 rounded-lg p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setLanguageMode('hinglish')}
+                className={`px-2.5 py-1 rounded-md font-semibold transition-colors ${
+                  languageMode === 'hinglish'
+                    ? 'bg-zinc-800 text-white'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                Hinglish
+              </button>
+              <button
+                type="button"
+                onClick={() => setLanguageMode('english')}
+                className={`px-2.5 py-1 rounded-md font-semibold transition-colors ${
+                  languageMode === 'english'
+                    ? 'bg-zinc-800 text-white'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                English
+              </button>
+            </div>
+
+            {/* Brutal / Realistic Toggle */}
+            <button
+              type="button"
+              onClick={() =>
+                setIntensityMode((m) => (m === 'brutal' ? 'realistic' : 'brutal'))
+              }
+              className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                intensityMode === 'brutal'
+                  ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                  : 'bg-zinc-900 text-zinc-300 border-zinc-800'
+              }`}
+            >
+              <Flame className="w-3.5 h-3.5" />
+              {intensityMode === 'brutal' ? 'Brutal Mode' : 'Realistic'}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Error Banner */}
+      {errorMsg && (
+        <div className="max-w-6xl w-full mx-auto px-4 pt-3">
+          <div className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-200 text-xs sm:text-sm">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+              <span>{errorMsg}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setErrorMsg('')}
+              className="text-rose-300 hover:text-white font-bold px-2 py-0.5"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* MAIN BODY */}
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-5 flex flex-col gap-5">
+        {!inCall ? (
+          /* ================= PRE-CALL PITCH LOBBY ================= */
+          <div className="flex flex-col gap-6 my-auto py-2">
+            <div className="text-center max-w-2xl mx-auto space-y-2.5">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-xs font-semibold">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                6 AI Experts Ready on Live Voice Call
+              </div>
+              <h2 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
+                Apna Idea Pitch Karo.{' '}
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-amber-300">
+                  Bina Sugarcoating
+                </span>{' '}
+                Sach Suno.
+              </h2>
+              <p className="text-sm text-zinc-400">
+                6 alag-alag AI voices aapas mein live debate karengi ki aapka
+                idea kyu chalega ya kyu fail hoga — aur aap beech mein bolkar
+                unhe rok sakte ho aur sawal puch sakte ho.
+              </p>
+            </div>
+
+            {/* Pitch Input Card */}
+            <div className="max-w-3xl w-full mx-auto bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-4">
+              <textarea
+                rows={3}
+                value={ideaInput}
+                onChange={(e) => setIdeaInput(e.target.value)}
+                placeholder="Apna business ya startup idea likho... ya neeche 'Speak Your Idea' dabakar seedha bolkar pitch karo!"
+                className="w-full bg-zinc-950 border border-zinc-800 focus:border-emerald-500/60 focus:outline-none rounded-xl p-3.5 text-sm sm:text-base text-white placeholder-zinc-500 resize-none"
+              />
+
+              {/* Sample Ideas */}
+              <div className="flex flex-wrap gap-2">
+                {SAMPLE_IDEAS.map((sample, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => setIdeaInput(sample)}
+                    className="text-left text-[11px] px-2.5 py-1.5 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-200 transition-colors line-clamp-1 max-w-full"
+                  >
+                    💡 {sample}
+                  </button>
+                ))}
+              </div>
+
+              {/* Action Buttons: Speak Your Idea OR Start Call */}
+              <div className="flex flex-col sm:flex-row gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => handleToggleManualRecord('pitch')}
+                  disabled={isLoading}
+                  className={`flex-1 inline-flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-xl font-bold text-sm transition-all cursor-pointer ${
+                    isRecordingUser && recordingTarget === 'pitch'
+                      ? 'bg-rose-600 hover:bg-rose-500 text-white animate-pulse shadow-lg shadow-rose-500/30'
+                      : 'bg-zinc-800 hover:bg-zinc-700 text-white border border-zinc-700'
+                  }`}
+                >
+                  {isRecordingUser && recordingTarget === 'pitch' ? (
+                    <>
+                      <Square className="w-4 h-4 fill-current" />
+                      Stop & Pitch to Council
+                    </>
+                  ) : (
+                    <>
+                      <Mic className="w-4 h-4 text-emerald-400" />
+                      Speak Your Idea (Voice Pitch)
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleStartDebate(null)}
+                  disabled={isLoading || isRecordingUser}
+                  className="flex-1 inline-flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-xl font-bold text-sm bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-zinc-950 shadow-lg shadow-emerald-500/20 transition-all disabled:opacity-50 cursor-pointer"
+                >
+                  <PhoneCall className="w-4 h-4" />
+                  Join 6-AI Group Voice Call
+                </button>
+              </div>
+            </div>
+
+            {/* Meet the 6 AI Judges Grid */}
+            <div className="max-w-5xl w-full mx-auto">
+              <p className="text-xs font-bold uppercase tracking-wider text-zinc-500 mb-3 text-center">
+                Meet Your 6 Unfiltered AI Panelists
+              </p>
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                {COUNCIL_MEMBERS.map((m) => {
+                  const Icon = m.icon;
+                  return (
+                    <div
+                      key={m.id}
+                      className="p-3.5 rounded-xl bg-zinc-900/70 border border-zinc-800/80 flex items-start gap-3"
+                    >
+                      <div
+                        className={`w-9 h-9 rounded-lg ${m.accentBg} ${m.accentBorder} border flex items-center justify-center shrink-0`}
+                      >
+                        <Icon className={`w-4 h-4 ${m.accentText}`} />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold text-sm text-white">
+                            {m.name}
+                          </span>
+                          <span
+                            className={`text-[10px] font-semibold ${m.accentText}`}
+                          >
+                            {m.role}
+                          </span>
+                        </div>
+                        <p className="text-xs text-zinc-400 mt-0.5 line-clamp-2">
+                          {m.tagline}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        ) : (
+          /* ================= LIVE GROUP VOICE CALL ROOM ================= */
+          <div className="flex flex-col gap-4">
+            {/* Call Status & Speed / Mode Toolbar */}
+            <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-3.5 sm:p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                    LIVE CALL • ROUND {roundNumber || 1}
+                  </span>
+                  {isAutoListening && (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40 animate-pulse">
+                      <Mic className="w-3 h-3" /> Listening to you... (AIs paused)
+                    </span>
+                  )}
+                  {autoNextCountdown !== null && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                      Next crossfire in {autoNextCountdown}s...
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs sm:text-sm text-zinc-300 mt-1.5 line-clamp-1">
+                  <span className="text-zinc-500 font-semibold">Topic: </span>
+                  {activeIdea || 'Loading idea...'}
+                </p>
+              </div>
+
+              {/* Speed, Turbo & Auto-Debate Controls */}
+              <div className="flex items-center gap-2 flex-wrap shrink-0">
+                <button
+                  type="button"
+                  onClick={handleCycleSpeed}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold border bg-zinc-950 hover:bg-zinc-800 text-amber-300 border-amber-500/35 transition-colors cursor-pointer"
+                  title="Voice speaking speed"
+                >
+                  <Zap className="w-3.5 h-3.5" />
+                  {voiceSpeed}x Speed
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleToggleTurboVoice}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                    turboVoice
+                      ? 'bg-violet-500/20 text-violet-300 border-violet-500/40'
+                      : 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:text-zinc-200'
+                  }`}
+                  title="Instant 0ms voice mode"
+                >
+                  <Radio className="w-3.5 h-3.5" />
+                  {turboVoice ? 'Turbo: ON' : 'HD Voices'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setAutoDebate((a) => !a)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                    autoDebate
+                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                      : 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:text-zinc-200'
+                  }`}
+                >
+                  <Flame className="w-3.5 h-3.5" />
+                  Auto-Debate {autoDebate ? 'ON' : 'OFF'}
+                </button>
+              </div>
+            </div>
+
+            {/* 6-AI Group Call Participant Grid */}
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+              {COUNCIL_MEMBERS.map((member) => {
+                const Icon = member.icon;
+                const isSpeaking =
+                  activeTurn?.memberId === member.id &&
+                  (callState === 'speaking' || callState === 'buffering');
+                const isBuffering =
+                  activeTurn?.memberId === member.id &&
+                  callState === 'buffering';
+                const stance = memberStances[member.id];
+
+                return (
+                  <div
+                    key={member.id}
+                    className={`relative rounded-2xl p-4 border transition-all duration-200 flex flex-col justify-between min-h-[132px] ${
+                      isSpeaking
+                        ? `bg-zinc-900 ${member.accentBorder} ring-2 ${member.ringColor} shadow-xl`
+                        : 'bg-zinc-900/60 border-zinc-800/80'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div
+                          className={`w-10 h-10 rounded-xl ${member.accentBg} ${member.accentBorder} border flex items-center justify-center shrink-0 transition-transform ${
+                            isSpeaking ? 'scale-105' : ''
+                          }`}
+                        >
+                          <Icon className={`w-5 h-5 ${member.accentText}`} />
+                        </div>
+                        <div className="min-w-0">
+                          <h3 className="font-bold text-sm sm:text-base text-white truncate">
+                            {member.name}
+                          </h3>
+                          <p
+                            className={`text-[11px] font-semibold truncate ${member.accentText}`}
+                          >
+                            {member.role}
+                          </p>
+                        </div>
+                      </div>
+
+                      {stance && (
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${getStanceBadge(
+                            stance
+                          )}`}
+                        >
+                          {stance}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="mt-3 flex items-center justify-between gap-2">
+                      {isBuffering ? (
+                        <span className="inline-flex items-center gap-1.5 text-[11px] text-zinc-400">
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          Jumping in...
+                        </span>
+                      ) : isSpeaking ? (
+                        <span
+                          className={`text-[11px] font-bold ${member.accentText} truncate`}
+                        >
+                          {activeTurn?.replyingTo
+                            ? `Replying to ${activeTurn.replyingTo}`
+                            : activeTurn?.headline || 'Speaking live...'}
+                        </span>
+                      ) : (
+                        <span className="text-[11px] text-zinc-500 truncate">
+                          {isAutoListening || isRecordingUser
+                            ? 'Listening to you...'
+                            : 'On call'}
+                        </span>
+                      )}
+
+                      <LiveWaveform
+                        barColor={member.barColor}
+                        active={isSpeaking && !isBuffering}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Live Captions / Loading Indicator */}
+            {showCaptions && (
+              <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 min-h-[82px] flex flex-col justify-center">
+                {isLoading ? (
+                  <div className="flex items-center justify-center gap-2.5 text-emerald-300 text-sm font-semibold">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>{loadingLabel || 'Council is thinking...'}</span>
+                  </div>
+                ) : activeTurn && activeSpeaker ? (
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span
+                          className={`text-xs font-extrabold uppercase tracking-wide ${activeSpeaker.accentText}`}
+                        >
+                          {activeSpeaker.name} ({activeSpeaker.role})
+                        </span>
+                        {activeTurn.replyingTo && (
+                          <span className="text-[11px] text-zinc-400">
+                            → to {activeTurn.replyingTo}
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-[11px] text-zinc-500">
+                        {currentTurnIdx + 1} / {callQueue.length}
+                      </span>
+                    </div>
+                    <p className="text-sm sm:text-base text-white font-medium leading-relaxed">
+                      “{activeTurn.argument}”
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-center text-xs sm:text-sm text-zinc-400">
+                    {isAutoListening || isRecordingUser
+                      ? '🎤 Aap bol rahe ho — saare AI chup hain aur sun rahe hain...'
+                      : 'Round complete! Bolo apna sawal, ya Crossfire / Final Verdict dabao.'}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* Primary Live Call Controls Dock */}
+            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-3.5 sm:p-4 flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                {/* Hands-Free Live Mic (Barge-In) */}
+                <button
+                  type="button"
+                  onClick={handleToggleLiveMic}
+                  className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all cursor-pointer ${
+                    liveMicEnabled
+                      ? 'bg-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/25'
+                      : 'bg-zinc-800 hover:bg-zinc-700 text-white border border-zinc-700'
+                  }`}
+                >
+                  {liveMicEnabled ? (
+                    <Mic className="w-4 h-4" />
+                  ) : (
+                    <MicOff className="w-4 h-4 text-zinc-400" />
+                  )}
+                  <span>
+                    {liveMicEnabled ? 'Hands-Free: ON' : 'Hands-Free Mic'}
+                  </span>
+                  {liveMicEnabled && (
+                    <span className="w-10 h-1.5 bg-zinc-950/30 rounded-full overflow-hidden">
+                      <span
+                        className="block h-full bg-zinc-950 transition-all duration-75"
+                        style={{ width: `${micLevel}%` }}
+                      />
+                    </span>
+                  )}
+                </button>
+
+                {/* Manual Tap-to-Speak Button */}
+                <button
+                  type="button"
+                  onClick={() => handleToggleManualRecord('reply')}
+                  disabled={isLoading}
+                  className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all cursor-pointer ${
+                    isRecordingUser && recordingTarget === 'reply'
+                      ? 'bg-rose-600 hover:bg-rose-500 text-white animate-pulse shadow-lg shadow-rose-500/30'
+                      : 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35'
+                  }`}
+                >
+                  {isRecordingUser && recordingTarget === 'reply' ? (
+                    <>
+                      <Square className="w-4 h-4 fill-current" />
+                      Stop & Send Voice
+                    </>
+                  ) : (
+                    <>
+                      <Mic className="w-4 h-4" />
+                      Tap to Speak
+                    </>
+                  )}
+                </button>
+
+                {/* Pause / Resume */}
+                <button
+                  type="button"
+                  onClick={handlePauseResume}
+                  disabled={callQueue.length === 0}
+                  className="p-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 disabled:opacity-40 cursor-pointer"
+                  title={
+                    callState === 'speaking' ? 'Pause Call' : 'Resume / Replay'
+                  }
+                >
+                  {callState === 'speaking' || callState === 'buffering' ? (
+                    <Pause className="w-4 h-4" />
+                  ) : (
+                    <Play className="w-4 h-4" />
+                  )}
+                </button>
+
+                {/* Next Speaker */}
+                <button
+                  type="button"
+                  onClick={handleSkipNext}
+                  disabled={currentTurnIdx >= callQueue.length - 1}
+                  className="p-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 disabled:opacity-40 cursor-pointer"
+                  title="Skip to Next Speaker"
+                >
+                  <SkipForward className="w-4 h-4" />
+                </button>
+
+                {/* Mute Speaker */}
+                <button
+                  type="button"
+                  onClick={handleToggleMute}
+                  className={`p-2.5 rounded-xl border transition-colors cursor-pointer ${
+                    isMuted
+                      ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                      : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border-zinc-700'
+                  }`}
+                  title={isMuted ? 'Unmute Speakers' : 'Mute Speakers'}
+                >
+                  {isMuted ? (
+                    <VolumeX className="w-4 h-4" />
+                  ) : (
+                    <Volume2 className="w-4 h-4" />
+                  )}
+                </button>
+
+                {/* Captions Toggle */}
+                <button
+                  type="button"
+                  onClick={() => setShowCaptions((c) => !c)}
+                  className={`p-2.5 rounded-xl border transition-colors cursor-pointer ${
+                    showCaptions
+                      ? 'bg-zinc-800 text-emerald-300 border-emerald-500/30'
+                      : 'bg-zinc-950 text-zinc-500 border-zinc-800'
+                  }`}
+                  title="Toggle Live Captions"
+                >
+                  <MessageSquare className="w-4 h-4" />
+                </button>
+
+                {/* Transcript Drawer Toggle */}
+                <button
+                  type="button"
+                  onClick={() => setShowTranscript((s) => !s)}
+                  className={`p-2.5 rounded-xl border transition-colors cursor-pointer ${
+                    showTranscript
+                      ? 'bg-zinc-800 text-amber-300 border-amber-500/30'
+                      : 'bg-zinc-950 text-zinc-400 border-zinc-800'
+                  }`}
+                  title="Toggle Transcript"
+                >
+                  <FileText className="w-4 h-4" />
+                </button>
+
+                {/* Trigger Crossfire Now */}
+                <button
+                  type="button"
+                  onClick={handleCrossfire}
+                  disabled={isLoading}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/35 disabled:opacity-40 cursor-pointer"
+                >
+                  <Flame className="w-4 h-4" />
+                  Crossfire
+                </button>
+
+                {/* Final Verdict */}
+                <button
+                  type="button"
+                  onClick={handleFinalVerdict}
+                  disabled={isLoading}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-violet-500/20 hover:bg-violet-500/30 text-violet-200 border border-violet-500/40 disabled:opacity-40 cursor-pointer"
+                >
+                  <Gavel className="w-4 h-4" />
+                  Final Verdict
+                </button>
+
+                {/* End Call */}
+                <button
+                  type="button"
+                  onClick={handleEndCall}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-rose-600 hover:bg-rose-500 text-white cursor-pointer"
+                  title="End Call"
+                >
+                  <PhoneOff className="w-4 h-4" />
+                  End
+                </button>
+              </div>
+
+              {/* Optional Quick Text Question / Counter-Argument Bar */}
+              <form
+                onSubmit={handleTextReplySubmit}
+                className="flex items-center gap-2 pt-1 border-t border-zinc-800/80"
+              >
+                <input
+                  type="text"
+                  value={textReply}
+                  onChange={(e) => setTextReply(e.target.value)}
+                  placeholder="Ya yahan apna sawal / counter-argument likh kar bhi pooch sakte ho..."
+                  className="flex-1 bg-zinc-950 border border-zinc-800 focus:border-emerald-500/50 focus:outline-none rounded-xl px-3.5 py-2 text-xs sm:text-sm text-white placeholder-zinc-500"
+                />
+                <button
+                  type="submit"
+                  disabled={isLoading || !textReply.trim()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white text-xs sm:text-sm font-bold disabled:opacity-40 cursor-pointer"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  Ask
+                </button>
+              </form>
+            </div>
+
+            {/* Collapsible Transcript with One-Tap Voice Replay */}
+            {showTranscript && callQueue.length > 0 && (
+              <div className="bg-zinc-900/80 border border-zinc-800 rounded-2xl p-4 space-y-2.5 max-h-72 overflow-y-auto">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
+                    Call Transcript (Tap any point to replay voice)
+                  </h4>
+                  <span className="text-[11px] text-zinc-500">
+                    {callQueue.length} spoken turns
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  {callQueue.map((t, idx) => {
+                    const m = getMemberById(t.memberId);
+                    const isCurrent = idx === currentTurnIdx;
+                    return (
+                      <button
+                        key={t.uid}
+                        type="button"
+                        onClick={() => handleReplayTurn(idx)}
+                        className={`w-full text-left p-2.5 rounded-xl border transition-colors cursor-pointer ${
+                          isCurrent
+                            ? 'bg-zinc-800/90 border-emerald-500/40'
+                            : 'bg-zinc-950/70 hover:bg-zinc-800/60 border-zinc-800/80'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className={`font-bold ${m.accentText}`}>
+                            {m.name} • {m.role}
+                          </span>
+                          <span className="text-[10px] text-zinc-500">
+                            Round {t.round}
+                          </span>
+                        </div>
+                        <p className="text-xs sm:text-sm text-zinc-200 mt-1">
+                          {t.argument}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* ================= FINAL VERDICT & VOTING CARD ================= */}
+            {verdict && (
+              <div className="bg-zinc-900 border border-zinc-700 rounded-2xl p-5 space-y-5 shadow-2xl">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-800 pb-4">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-zinc-400">
+                      Final Council Decision
+                    </p>
+                    <div className="flex items-center gap-3 mt-1">
+                      <span
+                        className={`text-2xl sm:text-3xl font-black tracking-tight ${
+                          verdict.overallDecision === 'BUILD'
+                            ? 'text-emerald-400'
+                            : verdict.overallDecision === 'PIVOT'
+                              ? 'text-amber-400'
+                              : 'text-rose-400'
+                        }`}
+                      >
+                        {verdict.overallDecision}
+                      </span>
+                      <span className="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-300">
+                        Confidence: {verdict.confidenceScore}%
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleEndCall}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-white cursor-pointer self-start sm:self-auto"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Pitch New Idea
+                  </button>
+                </div>
+
+                <p className="text-sm sm:text-base text-zinc-200 leading-relaxed">
+                  {verdict.verdictSummary}
+                </p>
+
+                {/* 6 Judges Votes */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {(verdict.votes || []).map((v, i) => {
+                    const m = getMemberById(v.memberId);
+                    return (
+                      <div
+                        key={i}
+                        className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 space-y-1"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className={`text-xs font-bold ${m.accentText}`}>
+                            {m.name} ({m.role})
+                          </span>
+                          <span
+                            className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                              v.vote === 'BUILD'
+                                ? 'bg-emerald-500/20 text-emerald-300'
+                                : v.vote === 'PIVOT'
+                                  ? 'bg-amber-500/20 text-amber-300'
+                                  : 'bg-rose-500/20 text-rose-300'
+                            }`}
+                          >
+                            {v.vote}
+                          </span>
+                        </div>
+                        <p className="text-xs text-zinc-400">{v.reason}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Flaws, Winning Angles & 7-Day Plan */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div className="p-3.5 rounded-xl bg-rose-500/5 border border-rose-500/20 space-y-2">
+                    <h4 className="text-xs font-bold uppercase text-rose-400 flex items-center gap-1.5">
+                      <XCircle className="w-4 h-4" /> Fatal Flaws
+                    </h4>
+                    <ul className="space-y-1.5 text-xs text-zinc-300">
+                      {(verdict.fatalFlaws || []).map((f, i) => (
+                        <li key={i}>• {f}</li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-emerald-500/5 border border-emerald-500/20 space-y-2">
+                    <h4 className="text-xs font-bold uppercase text-emerald-400 flex items-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4" /> Winning Angles
+                    </h4>
+                    <ul className="space-y-1.5 text-xs text-zinc-300">
+                      {(verdict.winningAngles || []).map((w, i) => (
+                        <li key={i}>• {w}</li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-violet-500/5 border border-violet-500/20 space-y-2">
+                    <h4 className="text-xs font-bold uppercase text-violet-300 flex items-center gap-1.5">
+                      <Zap className="w-4 h-4" /> 7-Day Reality Check Plan
+                    </h4>
+                    <ul className="space-y-1.5 text-xs text-zinc-300">
+                      {(verdict.sevenDayPlan || []).map((step, i) => (
+                        <li key={i}>
+                          {i + 1}. {step}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
